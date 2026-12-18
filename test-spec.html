@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ToDo テスト仕様書</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 12px; font-family: sans-serif; font-size: 12px; }
+.toolbar { text-align: right; margin-bottom: 8px; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+th, td { border: 1px solid #777; padding: 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #eee; }
+textarea { width: 100%; min-height: 3em; resize: vertical; font: inherit; }
+.result label { white-space: nowrap; display: inline-block; }
+.print-note { display: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media print {
+  @page { size: landscape; margin: 8mm; }
+  body { margin: 0; font-size: 9px; }
+  .toolbar, textarea { display: none; }
+  .print-note { display: block; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<h1>ToDo テスト仕様書</h1>
+<p>前提：アプリが起動中で、登録済みのやることが5件ある。上から順に実施し、結果と備考を記入する。</p>
+<div class="toolbar"><button type="button" id="print">PDFで保存</button></div>
+<table>
+<colgroup><col style="width:5%"><col style="width:20%"><col style="width:15%"><col style="width:25%"><col style="width:10%"><col style="width:25%"></colgroup>
+<thead><tr><th>番号</th><th>確かめること</th><th>入れる値</th><th>期待する結果</th><th>結果</th><th>備考/NG</th></tr></thead>
+<tbody id="cases"></tbody>
+</table>
+<script>
+const cases = [
+['一覧の表示と初期の並び順','/todos を開く','5件が、期限の近い順に、やること・ジャンル・優先度・期限・状態・操作の順で表示される。'],
+['登録画面を開く','新規登録を押す','5つの入力欄と「確認する」「一覧へ」が表示され、ジャンルと優先度は空欄である。'],
+['やることの必須チェック','他の必須欄を選び、やることを空にして確認','入力画面に留まり「やることを入力してください」と表示される。'],
+['半角空白だけの入力','やることに半角空白だけを入れて確認','入力画面に留まり「やることを入力してください」と表示される。'],
+['全角空白だけの入力','やることに全角空白だけを入れて確認','入力画面に留まり「やることを入力してください」と表示される。'],
+['やることの文字数チェック','やることに256文字を入れて確認','入力画面に留まり「やることは255文字以内で入力してください」と表示される。'],
+['メモの文字数チェック','やることを入力し、メモに256文字を入れて確認','入力画面に留まり「メモは255文字以内で入力してください」と表示される。'],
+['ジャンルの必須チェック','メモを空にし、ジャンルを未選択にして確認','入力画面に留まり「ジャンルを選んでください」と表示される。'],
+['優先度の必須チェック','ジャンルをデザインにし、優先度を未選択にして確認','入力画面に留まり「優先度を選んでください」と表示される。'],
+['登録確認画面','やること「テスト用の確認」、ジャンル「デザイン」、優先度「高」、メモと期限は空で確認','確認画面に入力内容が文字で表示され、メモと期限には「（入力なし）」と表示される。'],
+['登録確認から書き直す','書き直すを押す','入力した値が残った登録画面が表示される。'],
+['登録と登録後の文','確認する、続いて登録するを押す','一覧に「登録しました」とテスト用の行が表示され、状態は「未完了」である。'],
+['名前の部分一致検索','テスト用の行の名前の一部「用の確認」で絞り込む','名前に「用の確認」を含む行だけが一覧に表示される。'],
+['ジャンルの一致検索','名前を空、ジャンルをデザインにして絞り込む','ジャンルがデザインの行だけが一覧に表示される。'],
+['名前とジャンルの組み合わせ','名前「テスト用の確認」、ジャンル「デザイン」で絞り込む','両方の条件に合うテスト用の行が表示される。'],
+['絞り込み結果が0件','テスト用の行にない長い文字列を名前に入れて絞り込む','一覧に「まだ1件も登録されていません」と表示される。'],
+['条件を外して一覧に戻す','名前を空にし、ジャンルをすべてにして絞り込む','登録済みの6件が一覧に表示される。'],
+['期限が遠い順','期限が遠い順を押す','期限がある行が遠い期限から近い期限の順に表示される。'],
+['期限が近い順','期限が近い順を押す','期限がある行が近い期限から遠い期限の順に表示される。'],
+['絞り込みと並び順のアドレス','名前「テスト用の確認」、ジャンル「デザイン」で絞り込み、遠い順を押してアドレスを開き直す','条件と並び順がアドレスに含まれ、同じ条件の一覧が表示される。'],
+['編集画面を開く','テスト用の行の編集を押す','登録した値が入った5項目と完了のチェック欄が表示される。'],
+['編集時の必須チェック','やることを空にして確認','編集画面に留まり「やることを入力してください」と表示される。'],
+['編集確認画面','やることを「テスト用の編集」、優先度を中にし、完了にチェックして確認','編集確認画面に変更した内容と「完了」が文字で表示される。'],
+['編集確認から書き直す','書き直すを押す','変更した値が入った編集画面が表示される。'],
+['編集と保存後の文','確認する、続いて保存するを押す','一覧に「保存しました」と、変更後の名前・中・完了が表示される。'],
+['削除確認画面','テスト用の編集済み行の削除を押す','削除対象のやること・ジャンル・期限と「消す」「やめる」が表示される。'],
+['削除をやめる','やめるを押す','一覧に戻り、テスト用の編集済み行が残っている。'],
+['存在しない編集対象','存在しない番号の /todos/{id}/edit を開く','一覧に戻り「見つかりませんでした」と表示される。'],
+['存在しない削除対象','同じ存在しない番号の /todos/{id}/delete を開く','一覧に戻り「見つかりませんでした」と表示される。'],
+['テスト用の行を削除して5件に戻す','条件を外し、テスト用の編集済み行の削除を選び、消すを押す','一覧に「削除しました」と表示され、テスト用の行が消えて元の5件が表示される。']
+];
+const tbody = document.getElementById('cases');
+cases.forEach((item, index) => {
+  const row = document.createElement('tr');
+  [String(index + 1), ...item].forEach(value => { const cell = document.createElement('td'); cell.textContent = value; row.appendChild(cell); });
+  const result = document.createElement('td'); result.className = 'result';
+  ['OK', 'NG'].forEach(value => { const label = document.createElement('label'); const radio = document.createElement('input'); radio.type = 'radio'; radio.name = `result-${index + 1}`; radio.value = value; label.append(radio, document.createTextNode(value)); result.appendChild(label); });
+  const notes = document.createElement('td'); const area = document.createElement('textarea'); area.setAttribute('aria-label', `項目${index + 1}の備考`); const mirror = document.createElement('div'); mirror.className = 'print-note';
+  const sync = () => { mirror.textContent = area.value; }; area.addEventListener('input', sync); notes.append(area, mirror); row.append(result, notes); tbody.appendChild(row);
+});
+function syncNotes() { document.querySelectorAll('textarea').forEach(area => { area.nextElementSibling.textContent = area.value; }); }
+window.addEventListener('beforeprint', syncNotes);
+document.getElementById('print').addEventListener('click', () => { syncNotes(); window.print(); });
+</script>
+</body>
+</html>
